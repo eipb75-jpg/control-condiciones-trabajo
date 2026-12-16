@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Control condiciones de trabajo 2026</title>
+<style>
+  :root{--bg:#f4f5f7;--card:#fff;--ink:#1c1f24;--mut:#6b7280;--line:#d9dce1;--acc:#0b3d91;--ok:#1b7f3b;--mej:#b7791f;--mal:#c0392b}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,Segoe UI,Roboto,sans-serif}
+  header{background:#111;color:#fff;padding:22px 16px;text-align:center}
+  header h1{margin:0;font-size:1.35rem;letter-spacing:.5px}
+  main{max-width:720px;margin:0 auto;padding:14px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:12px 0}
+  .q{font-weight:600;margin-bottom:8px}
+  .q small{color:var(--mut);font-weight:400}
+  .opts{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+  .opts label{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;cursor:pointer}
+  .opts input{width:20px;height:20px;accent-color:var(--acc)}
+  .opts label:has(input:checked){border-color:var(--acc);background:#eaf0fb}
+  textarea,input[type=text],input[type=date],select{width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;font:inherit;background:#fff}
+  textarea{min-height:70px;resize:vertical}
+  .obs{margin-top:10px}
+  .obs span{display:block;color:var(--mut);font-size:.9rem;margin-bottom:4px}
+  h2{font-size:1rem;margin:22px 0 4px;color:var(--acc)}
+  .bar{display:flex;gap:10px;flex-wrap:wrap;margin:18px 0 40px}
+  button{flex:1;min-width:150px;padding:13px;border:0;border-radius:10px;font:inherit;font-weight:600;cursor:pointer;background:var(--acc);color:#fff}
+  button.sec{background:#fff;color:var(--acc);border:1px solid var(--acc)}
+  .err{outline:2px solid var(--mal)}
+  #msg{color:var(--mal);font-weight:600;margin:8px 0}
+  .foto{margin-top:10px}
+  .foto label.btnfoto{display:inline-block;padding:10px 14px;border:1px dashed var(--acc);border-radius:10px;color:var(--acc);font-weight:600;cursor:pointer}
+  .foto input[type=file]{display:none}
+  .thumbs{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+  .thumbs div{position:relative}
+  .thumbs img{width:96px;height:96px;object-fit:cover;border-radius:8px;border:1px solid var(--line)}
+  .thumbs b{position:absolute;top:-6px;right:-6px;width:24px;height:24px;border-radius:50%;background:var(--mal);color:#fff;text-align:center;line-height:24px;cursor:pointer;font-size:14px}
+  @media print{header{background:#fff;color:#000}.bar,.btnfoto,.thumbs b{display:none}}
+</style>
+</head>
+<body>
+<header><h1>CONTROL CONDICIONES DE TRABAJO 2026</h1></header>
+<main>
+<form id="f" novalidate>
+  <h2>Datos generales</h2>
+  <div class="card">
+    <div class="q">Zona / centro de trabajo</div>
+    <input type="text" id="centro" placeholder="Ej.: Torrevieja – Taller">
+    <div class="q" style="margin-top:12px">Fecha</div>
+    <input type="date" id="fecha">
+  </div>
+  <div id="qs"></div>
+  <div id="msg"></div>
+  <div class="bar">
+    <button type="button" id="mail">Enviar por correo</button>
+    <button type="button" class="sec" id="csv">Descargar CSV</button>
+    <button type="button" class="sec" id="print">Imprimir / PDF</button>
+  </div>
+</form>
+</main>
+
+<script>
+// ===== CONFIGURACIÓN =====
+const DESTINO = "avanzalevante@gmail.com"; // cambiar si procede
+const OPCIONES = ["Bien","Mejorable","Mal","No aplica"];
+// Las preguntas 1–9 no aparecían en las capturas: el apartado 9 es un marcador para completar.
+// Cada elemento = una pregunta de valoración + su "Observaciones".
+const APARTADOS = [
+  ["9","Apartado 9 (completar el enunciado)"],
+  ["11","Ventilación, climatización, extracción humos (estado, suficientes)"],
+  ["13","Iluminación (suficiente, adecuada, accesorios limpios, iluminación emergencia)"],
+  ["15","Orden y limpieza"],
+  ["17","Productos químicos (almacenamiento, ventilación, separación, etiquetado, tapados, EPIs)"],
+  ["19","Gases (almacenamiento vertical y asegurado, separación, identificación, fuentes de calor, caperuzas, ventilación, compatibilidades)"],
+  ["21","Tratamiento de residuos (recogida, recipientes, identificación, separación, tratamiento, orden y limpieza)"],
+  ["23","Herramientas manuales (estado, cables, mangueras, almacenaje, protecciones)"],
+  ["25","Maquinaria y accionamientos mecánicos (estado, transmisiones protegidas, protecciones, paradas emergencia)"],
+  ["27","Equipos de manejo de materiales y dispositivos de elevación (estado, cables, eslingas, ruedas, suspensión, dirección, frenos, uso apropiado)"],
+  ["29","Sistemas de accionamiento eléctrico (paneles cerrados y asegurados, estado y disposición del cableado, aislamiento, conexiones, tomas de tierra, señalización)"],
+  ["31","Sistema de aviso (alarmas robo/incendio, pulsadores, sirenas, detectores, señalización)"],
+  ["33","Protección contra incendios y equipos de rescate (extintores, mangueras, puertas, estado del equipo, señalización, acceso)"],
+  ["35","Botiquines/equipos de primeros auxilios (material, instrucciones, estado, señalización)"],
+  ["37","Aseos, vestuarios, salas descanso (estado general, orden y limpieza)"],
+  ["39","EPIs (utilización, disponibilidad, mantenimiento, almacenaje)"],
+  ["41","Plan de emergencia (disponibilidad)"],
+  ["43","Edificio, entorno (estado de paredes, techos, superficies)"],
+  ["45","Subcontratas (CAE)"]
+];
+// ==========================
+const qs = document.getElementById('qs');
+APARTADOS.forEach(([n,t],i)=>{
+  const obsN = +n+1;
+  const d = document.createElement('div');
+  d.className='card'; d.dataset.i=i;
+  d.innerHTML = `<div class="q">${n}. ${t}</div>
+    <div class="opts">${OPCIONES.map(o=>`<label><input type="radio" name="p${i}" value="${o}"> ${o}</label>`).join('')}</div>
+    <div class="obs"><span>${obsN}. Observaciones</span><textarea name="o${i}" placeholder="Escriba su respuesta"></textarea></div>
+    <div class="foto">
+      <label class="btnfoto">📷 Hacer fotografía<input type="file" accept="image/*" capture="environment" data-i="${i}"></label>
+      <label class="btnfoto" style="border-style:solid">🖼️ Elegir de la galería<input type="file" accept="image/*" multiple data-i="${i}"></label>
+      <div class="thumbs" id="th${i}"></div>
+    </div>`;
+  qs.appendChild(d);
+});
+
+// ===== FOTOS =====
+const fotos = {}; // i -> [{blob,url,name}]
+function reducir(file){
+  return new Promise(res=>{
+    const img=new Image(), u=URL.createObjectURL(file);
+    img.onload=()=>{
+      const M=1280, k=Math.min(1,M/Math.max(img.width,img.height));
+      const c=document.createElement('canvas'); c.width=Math.round(img.width*k); c.height=Math.round(img.height*k);
+      c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+      URL.revokeObjectURL(u);
+      c.toBlob(b=>res(b),'image/jpeg',0.8);
+    };
+    img.onerror=()=>res(file);
+    img.src=u;
+  });
+}
+function pintar(i){
+  const box=document.getElementById('th'+i); box.innerHTML='';
+  (fotos[i]||[]).forEach((f,k)=>{
+    const d=document.createElement('div');
+    d.innerHTML=`<img src="${f.url}" alt="${f.name}"><b title="Quitar">×</b>`;
+    d.querySelector('b').onclick=()=>{URL.revokeObjectURL(f.url);fotos[i].splice(k,1);pintar(i);};
+    box.appendChild(d);
+  });
+}
+document.addEventListener('change',async e=>{
+  const inp=e.target;
+  if(inp.type!=='file'||inp.dataset.i===undefined) return;
+  const i=+inp.dataset.i; fotos[i]=fotos[i]||[];
+  for(const file of inp.files){
+    const b=await reducir(file);
+    const name=`apartado${APARTADOS[i][0]}_${fotos[i].length+1}.jpg`;
+    fotos[i].push({blob:b,url:URL.createObjectURL(b),name});
+  }
+  inp.value=''; pintar(i);
+});
+function todasFotos(){
+  const out=[]; Object.keys(fotos).forEach(i=>fotos[i].forEach(f=>out.push(new File([f.blob],f.name,{type:'image/jpeg'}))));
+  return out;
+}
+document.getElementById('fecha').valueAsDate = new Date();
+
+function datos(){
+  const filas = APARTADOS.map(([n,t],i)=>{
+    const r = document.querySelector(`input[name=p${i}]:checked`);
+    return {n,t,v:r?r.value:"",o:document.querySelector(`[name=o${i}]`).value.trim(),fo:(fotos[i]||[]).map(f=>f.name)};
+  });
+  return {centro:document.getElementById('centro').value.trim(),fecha:document.getElementById('fecha').value,filas};
+}
+function valido(){
+  const d=datos(); let ok=true;
+  document.querySelectorAll('.card[data-i]').forEach((c,i)=>{
+    const falta=!d.filas[i].v; c.classList.toggle('err',falta); if(falta) ok=false;
+  });
+  document.getElementById('msg').textContent = ok?"":"Falta responder algún apartado (marcados en rojo).";
+  return ok;
+}
+function texto(){
+  const d=datos();
+  let s=`CONTROL CONDICIONES DE TRABAJO 2026\nCentro: ${d.centro}\nFecha: ${d.fecha}\n\n`;
+  d.filas.forEach(f=>{ s+=`${f.n}. ${f.t}\n   → ${f.v}${f.o?`\n   Obs.: ${f.o}`:""}${f.fo.length?`\n   Fotos: ${f.fo.join(", ")}`:""}\n`; });
+  return s;
+}
+function descargar(blob,name){
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; a.click();
+}
+document.getElementById('mail').onclick=async()=>{
+  if(!valido()) return;
+  const d=datos(), files=todasFotos();
+  const asunto="Control condiciones de trabajo 2026 - "+d.centro+" - "+d.fecha;
+  // Móvil: compartir con las fotos adjuntas (elegir Gmail/Outlook)
+  if(navigator.canShare && files.length && navigator.canShare({files})){
+    try{ await navigator.share({title:asunto,text:texto(),files}); return; }
+    catch(e){ if(e.name==='AbortError') return; }
+  }
+  // Alternativa: descargar fotos y abrir correo con el texto
+  files.forEach(f=>descargar(f,f.name));
+  if(files.length) alert("Se han descargado las fotos. Adjúntalas al correo que se va a abrir.");
+  location.href=`mailto:${DESTINO}?subject=${encodeURIComponent("Control condiciones de trabajo 2026 - "+d.centro+" - "+d.fecha)}&body=${encodeURIComponent(texto())}`;
+};
+document.getElementById('csv').onclick=()=>{
+  if(!valido()) return;
+  const d=datos(); const q=s=>`"${String(s).replace(/"/g,'""')}"`;
+  let c="﻿Centro,Fecha,N,Apartado,Valoracion,Observaciones,Fotos\n";
+  d.filas.forEach(f=>{c+=[q(d.centro),q(d.fecha),f.n,q(f.t),q(f.v),q(f.o),q(f.fo.join("; "))].join(",")+"\n";});
+  descargar(new Blob([c],{type:"text/csv;charset=utf-8"}),`control_condiciones_${d.fecha}.csv`);
+  todasFotos().forEach(f=>descargar(f,f.name));
+};
+document.getElementById('print').onclick=()=>window.print();
+</script>
+</body>
+</html>
